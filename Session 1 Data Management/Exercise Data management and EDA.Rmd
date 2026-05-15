@@ -1,0 +1,634 @@
+---
+title: 'Week 1: Introduction to R & EDA'
+output:
+  html_document:
+    df_print: paged
+---
+
+This is a long exercise that works through importing data and doing basic cleaning, while introducing some of the capabilities of R. You are meant to work through the items while discussing and problem solving with your partner. You don't have to write out all of the answers unless you want to, and in fact, we expect that you will keep the solution file open -- there is extra information there for you to read, even if you think you know the answer. (It may also be useful to you as a reference, later). Happy working!
+
+# Prepare environment
+
+Submit this chunk to load the readxl and tidyverse packages. There may be several warnings about the version of R that some of the packages were built under; it is OK to ignore these. 
+
+```{r Load Packages}
+library("readxl")
+library("tidyverse")
+```
+
+
+## Q0: Use the file_choose() function to return the path for both Exercise 1 files (asd.csv and Exercise 1 data.xlsx). Do this in the console window, not in a code chunk. Next, in the code chunk below, replace my path with yours. Run each line individually by using CTRL+Enter, or run the entire code chunk (all three lines) by clicking the green arrow in the top right corner of the chunk. 
+
+```{r import the data}
+
+# You MUST change the file locations--mine are here just to illustrate. Because the data files are in the same folder as this syntax file, I don't provide a location at all.
+
+df1 <- read_excel("Exercise 1 data.xlsx", sheet = "Data1")
+
+df2 <- read_excel("Exercise 1 data.xlsx", sheet = "Data2")
+
+df3 <- read.csv("asd.csv")
+
+```
+
+Three things to note here: 
+
+ + I added an argument to the read_excel functions: sheet = . By default, read_excel will import the first sheet. Just in case there are multiple sheets, it's good to be explicit.
+ 
+ + There were two file types, xlsx and csv. I use read.csv() for the latter.
+ 
+ + "df1", "df2", and "df3" are awful dataset names. 
+ 
+ 
+
+## Q1: Why are "df1", "df2", and "df3" suboptimal names, and what would be better?
+
+
+
+
+Since we already imported the datasets and called them df1, df2, and df3, we'll need to create copies with different names. In the future, we'll just be sure to use a better name when we create the object.
+
+```{r rename dataframes}
+
+exp <- df1 #create new object exp that is a copy of df1
+com <- df2 #create new object com that is a copy of df2
+asd <- df3 #create new object asd that is copy of df3
+rm(df1, df2, df3) #remove df1 and df2 from the environment. rm() is handy to keep your environment uncluttered--you can put any number of objects in the statement, as long as they are separated by commas
+
+```
+
+## Q2: Does the order of the statements in the code chunk above matter? In other words, what would happen if I ran the rm() line first?
+
+
+
+# Inspect the data
+
+Any time we import a dataset, it's important to check out the details to ensure that the import went smoothly. We are looking at the size of the dataset (are the numbers of rows and columns as you expected?), as well as the structure of the dataset (i.e., the variable types). In the next code chunk, you'll see a few commands that I use to do this. 
+
+```{r inspect com}
+
+head(com) #prints the first few rows of the dataset. Other useful information is the column names and the type of variable (both here are "dbl" which is a type of numeric)
+
+tail(com) #same as head() but...the tail
+
+str(com) #str() = structure. prints the type of structure (tibble = table), the dimensions (in matrix notation: 294 rows by 2 columns), and the variables (following $, gives you name and type, which is numeric for both)
+
+str(com$Participant_ID) #you can also use str() on individual variables
+
+```
+
+## Q3: Inspect the exp dataframe. Fill in the blanks (____) to print the first 6 rows and the last 6 rows of the exp dataframe. Also, print the structure information. What are the dimensions of the dataframe? What are the names and types of each variable?
+
+
+
+```{r inspect exp}
+
+____(____) # print first 6 rows
+____(____) # print the last 6 rows
+____(____) # print the structure
+
+```
+
+# Merge the data
+
+The three objects asd, com, and exp contain information on the same participants, and we want those data in a single dataset. Putting datasets together, based on some shared variable (the "key"), is called merging. Our goal is to have one dataframe with one row per person ("Participant_ID") and all unique columns from the three objects. This is useful when the data are not necessarily in the same order among datasets (which is usually the case). 
+
+The next chunk of code merges the three dataframes by the variable Participant_ID. The arguments that we pass to the full_join() command are the dataframe names, and the variable which we want to merge on (by = "Participant_ID"). by= is an optional argument, and if you do not specify it, R will identify the shared variables and merge on those. In this case, that would work fine, but it is always best to be in control.
+
+Run the line provided below, and add your own line to inspect the result (use head or str). 
+
+```{r merge data}
+
+tmp <- full_join(exp, com, by = "Participant_ID") 
+# add your own line to inspect the result
+
+```
+
+## Q4: Did the code above achieve our goal of one dataset containing the information from exp, com, AND asd?
+
+
+
+
+
+full_join() only accepts two arguments, so in order to merge three dataframes we need to use two steps. We can accomplish this by using the same full_join() command, but passing the new dataframe tmp (which is the combination of exp and com) and the existing dataframe asd as the objects. Fill in the blanks below to accomplish that. 
+
+
+```{r full_join fib}
+lang <- full_join(____, ____, by = "____")
+
+# Note that one could also use pipes -- more on these later: lang <- full_join(exp, com, by = "Participant_ID") %>% full_join(asd, by = "Participant_ID")
+
+```
+
+
+## Q5: Insert a code chunk and inspect the lang dataframe. How many rows are there, and how does that compare to the number of rows in the three separate sets? When you're done, remove the dataframes asd, com, exp, and tmp from the environment.
+
+
+
+
+
+# Identify problems in the data
+
+Let's learn a little about the data that you've imported and merged. They are from a study of three developmental synaptopathies: phosphatase and tensin homolog mutation (PTEN), Phelan-McDermid syndrome (PMS), and tuberous sclerosis complex (TSC). These disorders are associated with neurodevelopmental disability (specifically autism spectrum disorder and intellectual disability). 
+
+The data contain information about demographics (id, age, genetic diagnosis, asd diagnosis) and some scores from a rating scale called the Vineland Scales of Adaptive Behavior. There is an age equivalent, which is an expression of the individuals' skill level as the age at which the given score is the average in the normative group (e.g., "Susie's expressive language ability has an age equivalent of 3 years, 6 months"). There is also the Communication score, which is a standard score (mean of 100 and SD of 15, just like IQ).
+
+Our collaborators did not pay attention in the lecture about principles of data management and have provided extremely messy data. Before we help our collaborators with their analysis, we have to clean the data.
+
+We are going to proceed through a few steps that you should take whenever you create or receive a new dataset. Never, ever, ever trust that a dataset has already been cleaned. At minimum, these few steps will help you become more familiar with your data, which will make analysis easier. Maximally, you'll identify and fix problems before they start.
+
+The first step is to review the contents of each variable. We are going to do this in a very rudimentary way, but as you get more comfortable with R and have larger datasets, you'll find that there are packages and functions built specifically for this purpose. We'll start with the string variable, Diagnosis.
+
+The table() function is the base R frequency function. It makes a frequency table based on the unique values of the object passed as an argument. Another option, which I use more frequently, is the combination of group_by() and count() is powerful. Here, I pass the lang dataset (using the pipe operator) to the group_by() function, which treats rows with the same value of diagnosis as a group. Then, I pass that grouped dataframe to the count() function, which returns the number of rows--it does this by group, because the dataframe has been grouped.  
+
+Run this code chunk and inspect the results.
+
+```{r missing data}
+
+table(lang$diagnosis)
+
+# We will use pipes here, which allow us to combine several sequential operations
+
+lang %>% # this set of symbols is a "pipe" and it is used to pass what comes before the pipe to what comes next. So in English, this reads: "start with lang, pass it to the group_by function to group the rows by diagnosis, then pass that grouped dataframe to the count function to count the rows within each group"
+  group_by(diagnosis) %>%
+  count()
+
+```
+
+
+## Q6: Review the second output above, the output from group_by() %>% count(). What is concerning about the values in the diagnosis column?
+
+
+
+
+## Q7: Insert a code chunk and use either approach from above to produce a frequency table for the variable communication. 
+
+
+
+
+
+
+That's a big table! For cleaning, we are looking for problematic values, and because those are numbers that should be within a certain range (20 to 140 for these standard scores), we really only need to see the first few and last few values that are present in the data. To accomplish that, we'll combine the head() and tail() arguments with table(). You'll need to edit the chunk below before submitting it.
+
+```{r inspect numeric table}
+
+head(table(____$____))
+tail(table(____$____)) #fill in the blank to show last 6 entries of the table of communication from the dataframe lang
+```
+
+
+## Q8: How many people have invalid values for communication (i.e., <20 or >140)?
+
+
+
+
+
+There are infinity ways to accomplish the task of finding invalid values, but we are going to consider one other approach, which is to use min() and  max(). The function min() finds the minimum value in a numeric vector (in this case, the Communication column), and max finds the max. Pretty straightforward. Run the code below.
+
+```{r min and max}
+
+min(lang$communication)
+max(lang$communication)
+
+```
+
+Hm. Both min() and max() return NA. What's the deal?
+
+This is a very common occurrence which stems from most R packages being rather conservative when it comes to missing data. We are missing a key argument that is essential to every R user: na.rm. In R, NA means "missing," and na.rm stands for "NA remove," which is a logical argument (that means it should be either TRUE or FALSE) that tells R whether to exclude the NA values (TRUE) or not (FALSE). Above, we did not tell R to exclude NA, and R doesn't know how to find the minimum or maximum of a vector that includes missing values, because that is a nonsensical request. 
+
+
+## Q9: We omitted the na.rm = TRUE argument from the code above, which returned NA for both min() and max(). 
+
+## a: Based on those facts, what is the default value of na.rm? Meaning, if you do not supply an instruction for na.rm, what does R assume?
+
+## b: Insert a code chunk and find the minimum and maximum of Communication (don't forget na.rm this time...). 
+
+## c: How do min() and max() provide information different from the head() and tail() approach we used above?
+
+
+
+
+
+You have been instructed by the collaborator to exclude from the dataset anyone who is missing diagnosis, age, or asd. We'll see in a moment how to do that in just a few keystrokes, but at this stage it is always wise to know exactly how many rows of data you're excluding. It would be a good idea to report this back to the collaborator--are they sure they can't find the necessary data?
+
+To inspect this, we will use  two new commands: is.na() and sum(). Let's use toy examples to get a feel for what these commands do. Run this entire code chunk by clicking the green arrow in the right hand corner, or run each line individually using CTRL+Enter.
+
+```{r is.na and sum}
+
+is.na(9)
+is.na(NA)
+is.na(c(9, NA))
+
+sum(1)
+sum(1, 2)
+sum(c(1,2))
+sum(1, 2, NA)
+sum(1, 2, NA, na.rm=TRUE)
+sum(1, 2, NA, na.rm=true) #not run in solution file because it throws error that stops processing
+
+```
+
+
+## Q10. Based on what you see above, answer the following questions:
+
+## a.   What does is.na() do?
+
+
+## b.   How do I pass multiple arguments to is.na()?
+
+
+## c.   What does sum() do?
+
+
+## d.   How many arguments can be passed to sum()?
+
+
+## e.   What is the default action for missing (NA) values in sum()?
+
+
+## f.   Does capitalization matter for logicals (i.e., TRUE and FALSE)?
+
+
+
+## Q11. Let's use what we've learned about is.na() and sum() to count how many rows will be excluded based on the criteria that diagnosis, age, or asd are missing. Run the first line, then fill in the blanks to identify the number of rows with age and asd missing.
+
+```{r q11 fib and answer}
+
+sum(is.na(lang$diagnosis)) # there is no need for the na.rm() argument
+____(is.na(lang$____)) # fill in blanks to return number of rows with age missing
+____ #write your own code to return number of rows with asd missing
+
+```
+
+So, based on this information, we'll need to delete three rows which are missing age. No one is missing diagnosis or asd.
+
+# Clean the data
+
+Above, we identified at least two problems in the data: the diagnosis variable needs cleaned up, and the communication variable has scores outside the valid range. For our purposes, we'll assume the other variables in the dataset are clean, but in real life, never assume. Note that when you find invalid data in a dataset, the first action should be to find out what happened. Here, we would ask our collaborator to find the real values (since there was obviously a problem with data entry). Let us assume that the collaborator has told us that we should set all out of range values to missing. 
+
+Read the following code and try to guess what each line is doing. Run the code and we'll talk about it after the chunk.
+
+```{r}
+
+lang %>% 
+  mutate(comm = case_when(communication < 20 ~ NA_real_,
+                          TRUE ~ communication)) %>%
+  arrange(communication)
+
+```
+
+The code you submitted passed the dataframe lang to the mutate() function, where we created a new column called comm. Within the mutate function, we used case_when(), which is a conditional statement. Conditional means that it returns a value if some criteria are met. The structure of this function is to provide an argument that is evaluated as T or F. If T, then the value on the other side of the ~ is returned. If F, then it moves onto the next condition after the comma, and so forth, until it reaches a condition that yeilds T. In English, we said: Create a new variable comm. Starting with the first row, if the value of communication is less than 20, then set comm equal to missing and move onto the next row. Otherwise (here we pass "TRUE" directly as the condition), make comm equal to the value of communication for that row. 
+
+The arrange() statement sorts the dataframe in order of the communication variable (lowest to highest). We did this so when the dataframe printed, you'd be able to see the invalid (<20) values of communication and verify that your commands worked.
+
+Note that above, we didn't assign the command to an object, so if you inspect lang, the new comm variable we made isn't there. 
+
+## Q12. Add the new column comm to the lang object, and inspect the result to ensure that you were successful (fill in the blanks--try to do this without looking back!). 
+
+```{r q12 fib}
+
+____ <- lang %>% 
+  mutate(____ = ____(____ < 20 ~ NA_real_,
+                          ____ ~ communication))
+
+____(table(lang$____)) # return the lowest 6 values of the new variable comm
+
+```
+
+
+Now that comm is a clean variable, we turn our attention to diagnosis. Recall that the two issues were inconsistent capitalization and spelling out of acronyms. We'll use two separate approaches to handle that, so let's start with capitalization. Submit the following lines and join me after the chunk.
+
+```{r toupper tolower}
+
+toupper("iamtoochillforcaps")
+tolower("IAMOVERLYAGGRESSIVE")
+
+```
+
+
+## Q13. Based on the results of the code, what do the functions toupper() and tolower() do? How will this be useful to clean the diagnosis variable?
+
+
+
+
+## Q14. Now we have all the tools we need to clean the diagnosis variable. Explain with words what each line of the chunk below is doing. Then, fill in the blanks to print the number of rows for each value of dx. Use group_by() and count() to count the observations with each level of dx to determine whether your cleaning been successful.
+
+
+
+
+```{r q14 fib}
+
+table(toupper(lang$diagnosis)) # run this first
+lang <- lang %>%
+  mutate(dx = toupper(diagnosis),
+         dx = case_when(dx == "PHELAN-MCDERMID" ~ "PMS",
+                        dx == "TUBEROUS SCLEROSIS" ~ "TSC",
+                        TRUE ~ dx))
+
+lang %>%
+  group_by(____) %>% #group the dataset by dx
+  ____() #print the number of rows per dx
+
+```
+
+
+Finally, we need to exclude those three rows which are missing age. To accomplish this, we'll use the filter() function, which selects rows based on some criteria. I will demonstrate this using dx, which we know no one is missing. 
+
+```{r filter}
+
+lang %>%
+  filter(!is.na(dx))
+
+```
+
+
+This code chunk passes the lang data frame to the filter() function, where we tell it to select only rows where diagnosis is NOT missing (the exclamation point negates is.na()). So, it returns all 301 rows. Note that it prints the results of the functions, but we did NOT assign this to an object. So, this filtering is not permanent. Apply this same procedure below, in question 15.
+
+# Q15. Insert a new code chunk to create a new object lang from the old object lang, where the participants missing age are excluded. 
+
+
+
+
+
+We will do one more thing: remove the variables that we cleaned. Note that we haven't changed the source data--those excel and csv files are still in your folder, where you left them. But, we no longer need the uncleaned versions of the diagnosis and communication variables in our working dataframe. The new command we'll use here is select(), which we use to pick columns. 
+
+# Q16. Read through the following code chunk and try to guess what each line does. Run the code to see if your expectation was correct. Why is the order of colnames different in the results from the second and third sets of code?
+
+
+
+```{r select and colnames}
+
+colnames(lang)
+
+lang %>%
+  select(-diagnosis, -communication) %>%
+  colnames()
+
+lang %>%
+  select(Participant_ID, asd, dx, age, expressive_ae, comm) %>%
+  colnames()
+
+```
+
+
+# Q17. Select one of the approaches above to create a new object lang from the old object lang, where the columns diagnosis and communication are excluded. Remember to use the assignment operator ( <- ) to save the changes to the dataframe (we didn't do that in the code chunk above). Use the str() command to make sure you were successful.
+
+
+
+
+
+# Learn about variable types in R
+
+In lecture, we learned about the measurement levels of variables (qualitative: nominal and ordinal; quantitative: discrete and continuous). R also has variable types, which basically map onto those measurement levels. In the previous step, you saw that there are three types of variables in lang: numeric, integer (whole numbers), and character. We are going to introduce a fourth type, the factor.
+
+Factors represent categorical data. Factors are variables which have data stored as *integers* associated with *labels* and they can be ordered (ordinal) or unordered (nominal). Factors create a structured relation between the different levels (values) of a categorical variable, such as days of the week or responses to a question in a survey (e.g., 1=mild, 2=moderate, 3=severe, where 1 is the integer the factor assigns to the level mild). While factors look (and often behave) like character vectors, they are actually treated as integer vectors by R. This won't be a problem today, and the ways in which it can be a problem are a bit complex, so we won't talk about them today. (Something to look forward to!)
+
+Once created, factors can only contain a pre-defined set of values, known as levels. By default, R always sorts levels in alphabetical order. For instance, if you have a factor with 2 levels:
+
+```{r }
+
+institute <- factor(c("NIMH", "NICHD", "NIMH", "NICHD")) 
+institute
+
+```
+
+
+That code says, "create an object called institute, which is a factor that has the values NIMH, NICHD, NIMH, and NICHD. The second line of code says, "show me the contents of the object institute" and you see that it prints the four entries exactly as you put them in, along with a statement about the levels.
+
+R assigned 1 to the level "NICHD" and 2 to the level "NIMH". You know this because in the output above, it says Levels: NICHD NIMH. This happened even though NIMH was the first category it encountered. R treats levels alphabetically, and so NICHD was assigned the level = 1. You can also see this by using the function levels(), and you can find the number of levels using nlevels():
+
+```{r}
+levels(institute)
+nlevels(institute)
+```
+
+
+Sometimes, the order of the factors does not matter. Other times you might want to specify the order because it is meaningful (e.g., low, medium, high). It may improve your visualization, or it may be required by a particular type of analysis. First, we want to make sure we are aware of the current level ordering.
+
+As we already know, NICHD is the first level and NIMH is the second level, because of the alphabet. We want NIMH to be the first level. We can do this by using the same command we used to create the object, factor().
+
+```{r}
+institute_r = factor(institute, levels=c("NIMH","NICHD"))
+levels(institute_r)
+```
+
+
+There are a few things to note here. The first line created a new object (institute_r) using the existing object (institute). By passing the argument levels=c("NIMH","NICHD") to the factor() command, we let R know that we want the levels NIMH and NICHD to appear in that order. We checked that it worked by using the levels() command, and indeed we see that the levels are switched.
+
+Did you  notice the c() surrounding the list of levels? You should remember that from your introduction to R; any time we want to pass more than one piece of information, we use c(). The c stands for "combine".
+
+What exactly does it mean to change the levels? In R memory, these factors are represented by integers (1, 2), but are more informative than integers because factors are self describing: "NIMH", "NICHD" is more descriptive than 1, and 2. Which integer goes with which institute? You wouldn't be able to tell just from the integer data. Factors, on the other hand, have this information built in. It is particularly helpful when there are many levels. 
+
+There is much more to say about factors, but we've learned enough to move forward. 
+
+
+
+## Q18. Which TWO of the six variables in the lang dataframe should be coded as factors?
+
+Both asd and dx could be coded as factors, because they are categorical variables. This is true even though asd is an integer and dx is a character. That is because 1 and 0 for asd are standing in for yes and no.
+
+So, we will make these two into factor variables using the code below. We could simply replace the original variable, but for the purpose of demonstration we will make new factor variables with the suffix "_f" to indicate that they are factors. Run the code chunk below.
+
+```{r}
+lang <- lang %>%
+  mutate(asd_f = factor(asd, levels = c(0,1), labels = c("no ASD","ASD")),
+         dx_f = factor(dx, levels = c("PMS","PTEN","TSC"))) # for dx_f we provide no labels because the level values are sufficient
+```
+
+
+In order to check that our new factor variable is correct, we are going to use the group_by() and count() combination -- this is something we'll keep coming back to! The syntax below takes the lang dataframe, groups it by asd and by asd_f, and then counts the number of rows with each combination. We can tell that we were successful because asd = 0 only occurs where asd_f = "no ASD", and asd = 1 only occurs where asd_f = "ASD".
+
+
+```{r}
+lang %>%
+  group_by(asd, asd_f) %>%
+  count()
+```
+
+
+## Q18. Use group_by() and count() to check that the new dx_f variable is correct.
+
+
+
+
+
+
+# Descriptive univariate statistics
+
+Now we are ready to produce the univariate (single variable) descriptive statistics for this dataset. It may be helpful to remind ourselves of what each of these variables is. 
+
++ asd_f: Whether the individual has an autism spectrum disorder diagnosis or not
+
++ dx_f: The developmental synaptopathy diagnosis for the individual (PTEN, PMS, or TSC)
+
++ age: Chronological age in years
+
++ expressive_ae : The age (in months) that corresponds to the person's expressive language ability level on the Vineland Adaptive Behavior Scales
+
++ comm : This is a standard score (like an IQ score: population mean = 100, sd = 15) which describes the person's overall communication ability relative to their peers, as measured by the Vineland Adaptive Behavior Scales
+
+
+## Q19. Indicate the measurement level for each variable and the appropriate descriptive statistic(s) for each. Make sure to check the solution on this, because the numeric variables are a bit tricky.
+
++ asd_f: 
++ dx_f: 
++ age: 
++ expressive_ae: 
++ comm: 
+
+
+Note that all of the numeric variables are technically measured as integers, which could suggest that they are discrete variables. They sort of are, in that when age is measured in whole years, a mean age of 5.5 can't occur. However, when variables like this have many values (as they do here), we usually just treat them as continuous. Remember in lecture that I emphasized that these are all heuristics, which means they are a starting point. You need to consider your data and what makes the most sense.
+
+
+## Q20. You have already learned one way to produce frequencies for nominal variables (i.e., the count of rows with each level of the factors). In fact, you've already done it in this exercise. Which command did you use to accomplish it? Insert a code chunk here and re-do the frequency counds for dx_f and asd_f.
+
+
+
+
+## Q21. Now, let's learn another command, summary(). This is a handy command that (usually) figures out what we want it to do, based on the variable type. For factor variables, it counts the number with each value. Use the summary() function for both dx_f and asd_f.
+
+```{r intro to summary}
+summary(____$____) # fib for dx_f
+____ # write your own for asd_f
+```
+
+
+Now, onto the descriptive statistics for the quantitative variables. Keep in mind that there are much more efficient ways to do this, but we are in learning mode, so we'll take the slow way. First, let's learn some individual commands. min() and max() should look familiar from last time.
+
+```{r}
+sum(is.na(lang$age))
+
+min(lang$age)
+max(lang$age)
+
+quantile(lang$age, c(.25,.50,.75))
+median(lang$age)
+
+mean(lang$age)
+sd(lang$age)
+```
+
+
+But what about the summary() function we learned above? It knew how to handle the factors. What does it do for numeric variables? 
+
+
+## Q22. Run summary() for age, expressive_ae, and comm. Did summary() provide all of the information you want for describing numeric variables?
+summary() provides minimum, 25th %ile, median, 75th %ile, max, and the number of NAs. The only thing that is missing is the standard deviation.
+
+
+
+
+
+It's worth mentioning that summary will work on the entire dataset.
+
+```{r}
+summary(lang)
+```
+
+
+# Univariate plots in ggplot
+
+The next step is to create descriptive plots. We are only making the most basic of plots today, to get familiar with ggplot, and we will return to this later in the course for some bells and whistles.
+
+
+## Q23. In lecture, which figure type(s) was recommended for the data types listed below?
+
++ **Single qualitative variable (e.g., participant gender)**: 
++ **Single quantitative variable (e.g., participant age)**: 
++ **Qualitative variable + qualitative variable (e.g., participant gender by participant + diagnosis)**: 
++ **Qualitative variable + quantitative variable (e.g., participant diagnosis by participant age)**: 
++ **Quantitative variable + quantitative variable (e.g., participant age by participant IQ)**: 
+
+We are going to use ggplot(), which is part of the tidyverse, to make our figures. Base R has plot(), which is especially good for exploratory analysis, where you don't care too much about formatting. ggplot really shines in how customizeable it is. 
+
+Today, we are going to use the automatic settings for ggplot, as we get a sense for how it works. ggplot graphics are built by step by step by adding new elements. Adding layers in this fashion allows for flexibility and customization of plots. To build a ggplot, we will use the following basic template that can be used for different types of plots:
+
+<DATA> %>%
+    ggplot(aes(<MAPPINGS>)) +
+    <GEOM_FUNCTION>()
+    
+In plain language, we are starting with the data frame (like lang) and piping it to the ggplot() command. Within ggplot(), you provide a list of aesthetic (aes) mappings. The mappings are where you state which variables will be plotted and how they will be shown in the graph, e.g. as x/y positions or characteristics such as size, shape, color, etc. Finally, you add (with a literal plus sign, NOT the pipe operator) what are called "geoms". These are the actual graphical representations of the data. There are a lot of these, but here are a few common ones:
+
++   geom_point() for scatter plots, dot plots, etc. [sister is geom_jitter() which we will learn about next week]
++   geom_boxplot() for...boxplots!
++   geom_bar() for...barplots!
++   geom_histogram() for...histograms!
++   geom_line() for trend lines, time series, etc.
+
+
+Making a plot is an iterative process; you have a general idea of what you want to begin with, and then make adjustments as you go. 
+
+Let's start with the most basic bar plot, which is useful for categorical data. The code below starts with the data frame lang, and passes it to the ggplot() command, which specifies that asd_f is the variable which should be used on the X-axis. Following a plus sign (it's really important that after ggplot() you start using plus signs and NOT the pipe), geom_bar() tells ggplot() what exactly to do with asd_f. Run the code below.
+
+```{r}
+lang %>%
+  ggplot(aes(x = asd_f)) +
+  geom_bar()
+```
+
+
+That's a bar plot! The number (count) of rows with each value of asd_f is shown. This is not a good use of space, as we don't need a whole plot for 2 numbers.
+
+
+## Q24. Make a bar chart from the dx_f variable.
+
+Note that instead of piping lang to ggplot, I added a data argument...this is equivalent to the previous specification.
+
+```{r }
+ggplot(aes(x = ____), data = lang) + 
+  ____()
+```
+
+
+Let's turn our attention to quantitative variables. Remember that our heuristic for quantitative variables is to start with a histogram or with a boxplot. Let's start with a histogram. 
+
+```{r}
+lang %>%
+  ggplot(aes(x = age)) +
+  geom_histogram()
+```
+
+
+## Q25. Use the same code from above, but replace geom_histogram() with geom_boxplot(). Note the direction of the boxplot. Next, change the aes mapping for age to y = age (in the ggplot statement). What effect does that have on the plot?
+
+
+
+
+
+
+## Q26. Using the plot of your choice, generate a univariate plot for each numeric variable in the lang dataframe. Check the solution file for all of the plots, and consider what or whether you learn differently from each approach.
+
+
+
+
+
+
+
+
+# Interpretation of univariate descriptive statistics
+
+We've focused on obtaining the descriptive statistics and plots, but not on interpreting them. 
+
+
+## Q27. Are any of the values out of the valid range (numeric)? The possible ranges for age is 1 - 99, comm is 20 - 160, and expressive_ae is 1 - 288.
+
+
+
+
+## Q28. Do the categorical variables have sufficient variability? Meaning, are there more than a few participants in all of the categories? If not, we might need to consider excluding or combining categories.
+
+
+
+
+## Q29. Which variables have missing data? We will need to remember this information for analysis, because our models make assumptions about why data are missing.
+
+
+
+## Q30. One way that we use the 5-number summary in EDA is to compare the distribution to our expectations. Your collaborator told you that there were very few young children in the sample, and that generally speaking, the sample had communication ability that is much lower than average. Keeping in mind that the variable comm is a standard score (like IQ, with a mean of 100 and SD of 15 in the population), are your descriptive statistics consistent with your expectations?
+
+
+
+
+# Summary
+
+In this exercise, you imported and combined datasets and did basic cleaning by determining whether the variables matched with your expectations. You made corrections where possible, and then performed univariate descriptive analysis to double-check your cleaning and also start to learn about your data. These steps are essential whenever you receive a dataset (or even if you're refamiliarizing yourself with an old dataset of your own). Next week, we will finish EDA by learning how to make bivariate (more exciting!) plots, and then we will practice implementing the general linear model.

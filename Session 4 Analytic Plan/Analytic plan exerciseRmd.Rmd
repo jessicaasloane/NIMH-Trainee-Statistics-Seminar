@@ -1,0 +1,486 @@
+---
+title: "Analytic plan exercise"
+output:
+  html_document:
+    df_print: paged
+    code_folding: show
+---
+
+In this exercise, we will work on describing an analytic plan that corresponds to a hypothesis, we will conduct the model-fitting and statistical interpretation, and then we will work on presenting the results.
+
+We will be working with a new dataset for this exercise. Electroconvulsive therapy (ECT) may be an effective treatment for severe depression that has not responded to other intervention, but it is not accessible for many individuals. In order to make recommendations to reduce barriers to access, your colleagues are interested in identifying predictors of receipt of ECT. 
+
+Their general working theory is that both patients and their doctors have misconceptions about the risks of ECT, rooted in popular-culture representations of the procedure, that affect their behaviors. If this were true, they believe that both doctors and patients may consider ECT only in the most severe cases even among those who are technically good candidates.
+
+### 0. Help your collaborators by writing their hypothesis. Remember, a hypothesis follows from the theory, is concise and specific, and is both directional and testable. For now, do not worry about operationalizing (i.e., stating which dataset variables correspond to each piece of the hypothesis). The analytic plan that we will formulate depends on your hypothesis, so be sure to compare yours to the solution file (and if it differs...go with mine).
+
+ANSWER: If misconceptions about ECT are true, then eligible patients with more severe depression will be more likely to receive ECT than patients with less severe depression. 
+
+
+Notice that in the solution file, I've used the if/then formulation. If the theory is true, then we would expect to see this. The reverse of this is not necessarily true -- if we see support for our hypothesis, it does not mean the theory is true. Consider this example:
+
+If it is raining (theory), the uncovered ground will be wet (hypothesis).
+If we find that the uncovered ground is wet (hypothesis), then it is raining (theory). 
+
+The first one makes sense, the second does not. There are myriad other reasons why the uncovered ground might be  wet that are not rain. It is the same in our work. When we find evidence for a hypothesis, it is consistent with our theory, but we cannot say that the theory logically follows from a correct hypothesis. However, the best hypotheses have the fewest alterative explanations. (FWIW, I would not say this example hypothesis is a great one, but we are using it to learn!)
+
+Your collaborators liked your hypothesis, and thought it would make the most sense to demonstrate this among patients with treatment resistant depression, who they considered to all be potential candidates for ECT. Based on all of this, your collaborators designed a study. They obtained a set of medical records from a community-based hospital system that contains data from 97 sequential patients with a primary complaint of major depression that has failed to respond to previous interventions. 
+
+
+### 1. The collaborators are working on their data management plan. They need to specify which variables they should collect, from the large amount of medical records data that are available. Given the hypothesis, what data are essential? You do not need to be specific (i.e., name the general constructs). Check the solution file! 
+
+ANSWER: eligibility, depression severity, whether they were recommended for ECT or not
+
+Ultimately, your colleagues operationalized “more severe depression” as age of onset of depression. As part of a second hypothesis (more about that later), the dataset also includes follow-up information regarding the change in a depression measure (MADRS) after the prescribed treatment. Let's set up our session by loading the tidyverse package and importing our dataset (ect_data.csv).
+
+```{r}
+library(tidyverse)
+setwd()
+ect <- read.csv(file = "ect_data.csv")
+```
+
+First, we need to prepare the dataset for analysis. The dataset has been cleaned, so any missing data are legitimately missing, and all datapoints are valid. It is a small dataset, so we will work on the whole thing. The collaborator provided the following legend:
+
++ ID:	Subject number
++ Age:	Age in years (entry criteria were 18 - 65 years)
++ Sex:	M = male, F = female
++ AgeofOnset:	Age of depression onset, in years
++ SIHx:	History of suicidal ideation (Yes/No)
++ Unemployed: Currently unemployed (Yes/No)
++ tx: ECT = received ECT after visit, Other = received non-ECT treatment after visit
++ madrs_chg = Change in MADRS after treatment. MADRS scores range 1 - 60 where higher scores are worse, so a negative change score indicates improvement.
+
+### 2. Reviewing the legend, which variables should be turned into factors?
+
+ANSWER: all the ones that are categorical, so sex, SIHx, unemployed, tx
+
+We are going to convert those variables to factors, using a convenience function across() within our friend mutate(). This code scans all of the columns, and applies the function as_factor to only those which are character variables.
+
+```{r}
+ect <- ect %>%
+  mutate(across(where(is_character), factor))
+```
+
+### 3. Review your data by generating a summary of all columns. Why did we wait to do this until the character variables were converted to factors? Record anything you notice about the data (there won't be much to say).
+
+ANSWER:
+
+```{r }
+summary(df)
+summary(ect)
+```
+
+### 4. Using the hypothesis, "...individuals with a younger age of depression onset will be more likely to receive ECT," identify the predictor and outcome variables. Also indicate the level of measurement (i.e., categorical or continuous) for each variable.
+
+ANSWER: age as predictor, tx as outcome
+
+### 5. Based on the hypothesis and your knowledge about the measurement level of the variables, what is your analytic plan? Remember to start with the standard GLM and tweak if necessary. Explain your thinking.
+
+ANSWER: logistic regression using age to predict tx because the outcome is binary. still generalized linear model, just has a binomaial expected distribution and a logit link 
+
+### 6. If we are planning on logistic regression, we need to ensure that our outcome variable is coded so that the event of interest is NOT the reference. Use your EDA from above to check whether that is the case. If it is not, create a new variable called tx_bin that is correctly coded. 
+
+ANSWER: looked at the answer key. should convert the outcome variable to 0's and 1's because that's better for logistic regression 
+
+```{r}
+levels(ect$tx)
+ect %>% 
+  mutate(tx_bin = case_when(tx == "Other" ~ 0, 
+                            tx == "ECT" ~ 1))
+```
+
+### 6. For the generalized linear model with binomial expected distribution and a logit link, which assumptions do we need to make in order to intepret the results of the analysis?
+
+ANSWER: Assumptions of logistic regression interpretation: (1) Residuals are independent and (2) Relationship between the predictor(s) and logit of the outcome is linear
+
+### 7. Let's do targeted EDA for our logistic regression. Remember, with targeted EDA we have two goals: To describe the relationship(s) in which we are interested, and to look for things that might affect the adequacy of our planned model. Focus on the relationship of interest, between age of onset and received treatment. Create a table that illustrates this relationship.
+
+ANSWER: Since we have a categorical and a continuous variable, the best approach would be to summarize the distribution of the predictor by levels of the outcome. The min and max tell us about the range.
+
+
+```{r}
+ect %>% 
+  group_by(tx) %>% 
+  summarize(mean = mean(AgeofOnset, na.rm=T), 
+            sd = sd(AgeofOnset, na.rm=T), 
+            min = min(AgeofOnset, na.rm=T), 
+            max = max(AgeofOnset, na.rm=T))
+```
+
+
+### 8. Finish EDA by plotting the relationship between the outcome and the continuous predictor. You'll need to pick the best type of plot. There will be a warning (at least in the method used in the solution) -- why did you get that?
+
+ANSWER: boxplot
+
+```{r}
+ggplot(data = ect, aes(x = tx, y = AgeofOnset)) +
+  geom_boxplot() +
+  geom_jitter(height = 0, width = .3)
+```
+
+### 9. Demonstrate that the assumption of a linear relationship between the continuous predictor (AgeofOnset) and the LOGIT of the outcome (tx) is reasonable. Follow these steps: (1) create a variable called age_grp, (2) create a variable p that is the proportion of each age_grp with tx == ECT, (3) create a variable logit that is the logit for each p, (4) plot the logit on the Y axis and age_grp on the X axis, (5) determine whether the assumption seems reasonable. Be sure to check the solution file. 
+
+ANSWER:
+
+```{r}
+ect %>% 
+  mutate(age_grp = cut(AgeofOnset, 
+                       breaks = c(-Inf, quantile(ect$AgeofOnset, c(.25,.50,.75), na.rm=T), Inf))) %>%
+  group_by(age_grp) %>%
+  summarize(p = mean(tx_bin)) %>%
+  mutate(logit = log(p / (1-p))) %>%
+  ggplot(aes(x = age_grp, y = logit)) +
+  geom_point() # note there is an NA group for age -- that's because there are people missing AgeofOnset. We can ignore those, or we could have filtered them out at the beginning of this code chunk
+```
+
+We should feel OK about interpreting our model. 
+probability requires more than one observation, so we had to categorize age group into 4 groups to visualize it. looking to see that logit is consistently going up or down or is just flat... not random. this is a "monotonic" relationship. seeing it's consistently going down means that for every 1 unit increase in age, logit decreases constantly. there's a linear relationship here 
+
+### 10. Run the logistic model for the first hypothesis, and save it as the object model.h1. You'll need the glm() function -- check the solution file or your previous notes if you can't remember the necessary arguments. Make sure that you're using the correct version of tx (either a factor with "Other" as the reference level or a binary with ECT = 1)
+
+```{r}
+model.h <- glm(tx ~ AgeofOnset, 
+                data = ect, 
+                family = "binomial")
+model.h1 <- glm(tx_bin ~ AgeofOnset, 
+                data = ect, 
+                family = "binomial")
+model.h # this is the exact opposite of what we want because the reference category is "other" rather than "ect", which is what we want 
+model.h1
+```
+
+### 11. Return the model object to check for any error messages. Notice the lower section of the output, where it tells you about degrees of freedom and missingness. Are you surprised by that message? Why or why not?
+
+ANSWER: this does make sense, because df should be 96 (N-1), but 2 observations were missing 
+
+
+### A detour about degrees of freedom 
+
+Degrees of freedom is the number of values in a calculation that are allowed to vary. Imagine I gave you the following problem: The mean of ____, ____, and ___ is ___.
+
+You have four quantities to solve. If I give you complete freedom to fill these in, the number of possible correct answers is limitless. For example, you could say 1,2,3,2 or 123,234,345,123 or literally any combination that fit within the constraints.
+
+The mean of ____, ____, and ___ is 2. If I add a constraint, I reduce your freedom to fill them in: now your degrees of freedom are 3. There is still an extremely large solution set that would work, but it's smaller than when you could fill in all 4 options.
+
+As I add constraints, your freedom decreases, until: The mean of 1, 2, and ___ is 2. There is only one correct answer. Your degrees of freedom are reduced to 1.
+
+This is a simplistic explanation of what is happening in your statistical model -- it is solving for the parameter estimate, given the data. The more data it has, the more degrees of freedom it has to work with. Degrees of freedom are good! But, I bring them up here for a very specific purpose: They help us check our work.
+
+The DF of the null model will always be the sample size minus 1. That's because you're estimating a single parameter from your data. Here, even if we did not get the message that "(2 observations deleted due to missingness)", we could work backwards to see that if the null DF is 94, the sample size is 95, which is 2 less than the number of rows in the ect dataset.
+
+The residual DF will be the sample size minus the total number of parameters (including the intercept). So, if you have two predictors, the DF will be sample size - 3. 
+
+### 12. Perform the statistical interpretation of the results of model.h1. Do the data support the hypothesis?
+
+ANSWER: from answer sheet: We exponentiate the results in order to make them more interpretable. The expoentiated slope for age of onset is less than 1, indicating that people with a younger age of onset are more likely to receive ECT. The 95% CI is well below 1, so our model feels pretty confident that a negative relationship is the best guess for our data. Overall, the statistical result supports the hypothesis.
+
+
+
+```{r}
+summary(model.h1)
+exp(cbind(coef(model.h1), confint(model.h1)))
+```
+
+Your collaborators are so pleased with your help that they've asked you to work on their second hypothesis. This is a post-hoc hypothesis, in that they collected the data for hypothesis 1 but realized they could explore a related interesting question with this dataset as well. These collaborators study the efficacy of ECT using clinical trials, and so they thought that the treatment response data included in the dataset might be an interesting source of anecdotal information on the effectiveness of ECT as applied in the community, relative to other interventions that might be prescribed to folks with treatment-resistant depression. (Efficacy refers to how well a treatment achieves a goal under idealized conditions, effectiveness refers to how well it does out in the community). 
+
+You've got some reservations about interpreting these data in this way -- this is a convenience sample with almost no demographic data, the treatment variable is very nondescript (ECT versus "other," where other could be anything), and participants were not randomized to treatments, and the collaborators themselves thought that more severe patients might be more likely to get ECT. Still, you agree to help them look at their data, because they are rational and responsible collaborators and will be careful in their interpretation. (And because if you didn't agree, we'd have to stop the exercise, and you've probably got a lot of time left).
+
+### 13. Given what they've explained to you, develop a second hypothesis. This time, since you know the dataset, you can operationalize your hypothesis (i.e., state which variables correspond to each part of the hypothesis). Be sure to check the solution file to ensure you're on the right track.
+
+ANSWER: if ect is more effective than normal care, then individuals who got ect should have more improvement in madrs scores (lower scores, higher change) than those who recieved other treatments 
+
+from answer sheet: If ECT is more effective than the standard-of-care, then individuals who received ECT (tx = ECT) should have more improvement in MADRS scores (more negative madrs_chg) than those who received other treatments (tx = Other).
+
+
+The fact that the background and theory for hypothesis 2 indicated that more severely affected patients might be more likely to be prescribed ECT is meaningful, because those with more severe depression might also be less likely to respond to treatment (regardless of intervention). So, this theory also says that we should account for severity in hypothesis 2. That way, we can feel comfortable interpreting the effect of treatment assuming that baseline severity is held constant. 
+
+So, this is our revised hypothesis: If ECT is more effective than the standard-of-care, then individuals who received ECT (tx = ECT) should have more improvement in MADRS scores (more negative madrs_chg) than those who received other treatments (tx = Other), after accounting for age of onset (AgeofOnset).
+
+### 14. List the variables mentioned in hypothesis 2, and state whether they are categorical or continuous. Consider whether you should relevel any factors (i.e., is the reference level correct for interpretation?). 
+
+ANSWER: tx (categorical), madrs (continuous), age of onset (continuous)
+
+### 15. Ensure that for tx "Other" is the reference (first) category.
+
+```{r}
+ect <- ect %>%
+  mutate(tx = factor(tx, levels = c("Other","ECT")))
+levels(ect$tx)
+levels(ect$SIHx)
+```
+
+Let's pause to think about record-keeping. You've made several adjustments and additions to the original dataset, but they are peppered throughout this homework. If we were working on a real project, it would be a good idea to maintain a source file where you make these adjustments/additions in one place. Otherwise, they are too easy to lose track of.
+
+### 16. What is your analytic plan, given what you know about the operationalized hypothesis? 
+
+ANSWER: trying to predict an outcome, madrs, from a combo of variables, so start with GLM. since outcome is continuous, should be fine to run without tweaking variables further. need to eval the assumptions to find out whether this is the case though 
+
+### 17. What are the assumptions you'll need to evaluate in order to determine whether your planned model is adequate?
+
+ANSWER: (1) independence of residuals, (2) normal distribution with mean of zero, (3) constant variance 
+
+### 18. Start with targeted EDA. Determine the three best plots for the three relationships that you'll be testing (i.e., each of the three predictors with the outcome).
+
+ANSWER: scatter plot, box plot
+
+```{r}
+ggplot(data = ect, aes(x = tx, y = madrs_chg)) +
+  geom_boxplot() + 
+  geom_jitter(height = 0, width = 0.3)
+
+ggplot(aes(x = AgeofOnset, y = madrs_chg), data = ect) +
+  geom_smooth(formula = "y~x", method = "lm", se = F) + #add a fit line to get sense of relationship
+  geom_point()
+```
+
+### 19. Do the descriptive plots indicate support for the hypothesis?
+
+ANSWER: yes, looks like it
+
+### 20. Recall that the general linear model uses listwise deletion, which means that an observation missing any of the variables in the model will be excluded. The last part of EDA is to remind ourselves of what the sample size should be for this analysis. Use the filter function to determine how many participants have complete data (i.e., are not missing any of the variables of interest).
+
+
+```{r}
+ect %>% 
+  filter(!is.na(tx) & !is.na(madrs_chg) & !is.na(AgeofOnset)) %>% 
+  count()
+```
+
+### 21. Next is model fitting. Create the model object for hypothesis 2, and call it model.h2. Return it to ensure there were no errors.
+
+```{r}
+model.h2 <- lm(madrs_chg ~ AgeofOnset + tx, data = ect)
+model.h2
+```
+
+### 22. Use the plot() function to evaluate the assumptions of our GLM. Do they seem reasonable?
+
+ANSWER: normal qq shoes yes, normal. residuals vs fitted shows mean is zero and spread is consistent (clustering because we have categorical predictors). residuals vs leverage doesn't inform assumptions, but shows that there aren't any huge outliers for cooks distance. 
+
+from answer sheet: Yes, the Normal Q-Q plot indicates that the distribution is pretty normal. The residuals vs fitted plot indicates that the mean of the residual is zero and that the spread is pretty constant (note that there are two clusters of residuals because we have categorical predictors). The residuals vs leverage plot doesn’t inform assumptions, but it does tell us that there aren’t any particularly influential observations that we need to worry about–the threshold for Cook’s distance isn’t even on the plot.
+
+
+
+```{r}
+plot(model.h2)
+```
+
+### 23. Perform statistical interpretation of model.h2. Don't forget the confidence intervals. Is the DF consistent with what we expected based on EDA?
+
+ANSWER: slope (estimate) for txECT is -.4, meaning that on averge, those who recieved ECT (compared to other) had a 4 point larger decrease (more negative change) in madrs. the CI doesn't include 0, so the best estimate for these data is a negative effect 
+
+this result would be surprising if we have sampled without bias from the population and the true effect is zero.
+
+
+```{r}
+summary(model.h2)
+cbind(coef(model.h2), confint(model.h2)) # calculate confidence interval
+```
+
+Your collaborators note that the clinical interpretation of this is that the difference of about 4 points is clinically meaningful, especially since the comparison is other treatments rather than no treatment.
+
+So, in summary, you have evaluated two hypotheses. You found support for the first, that among individuals with treatment resistant depression, earlier age of onset was associated with increased odds of receiving ECT. The second hypothesis was also supported, in that people with treatment-resistant depression who received ECT had more improvement in MADRS scores than those who received other treatments, and the effect size was clinically meaningful.
+
+Your collaborators want you to help prepare a poster for a clinical psychiatry meeting, by creating the statistical methods section and the results section. 
+
+### 24. Draft the statistical methods section. Recall that the goal is to give the reader enough information to be able to recreate your analysis. However, this is for a poster, so it should be brief. Do not hesitate to check the solution file!
+
+ANSWER: A general linear model framework was used for both analyses. Model assumptions were evaluated via visual inspection of the observed data and residuals. Because the first hypothesis concerned a categorical outcome, the model was adjusted to accommodate a binomial expected distribution with a logit link and the resulting parameter estimates were exponentiated into odds ratios for interpretation.
+
+OR “Logistic regression used for hypothesis 1 and linear regression was used for hypothesis 2.” And…that would be fine. But when you get into more complicated models, stating all of the constiuent parts is important.
+
+
+Next is the results. Remember, before we decide on text/tables/figures, it is important to determine the message. To keep us moving, I'm providing you with what you and the collaborators determined to be the key messages:
+
++ Doctors were more likely to prescribe ECT to patients who had an earlier age of onset
++ Patients who received ECT in this clinic had more treatment response than those who got other types of treatment
+
+We will work on text/tables/figures for each of these. Let's start with text.
+
+### 25. Write out the statistical results for the points above, complete with parameter estimates, 95% confidence intervals, test statistics and p-values.
+
+ANSWER: For each year older the patient was when depression first onset, the odds of receiving ECT decreased by 38% [95% CI: 26%, 50%] (z = -4.75, p < .001). (Note that I use p<.001 not because I enjoy categorizing p-values, but when they are that small it’s not worth the effort to type them out)
+
+model 1: 
+-- odds ratio is .62, meaning the odds for age+1 are .62 for that of the odds of age; the odds fo recieving other treatment increased by 62%; OR the odds for receiving ect decreased by 38% 
+-- logit/slope is -.47, so for every year older you are, you're probability of ect goes down 
+-- oto undo a log, we exponentiate which is the opposite. 
+
+Patients who received ECT had a 4.00 [1.11, 6.88] point greater decrease in MADRS scores than patients who received other types of treatment (t = -2.75, p = 0.007).
+
+### 26. We could make a table for all parameter estimates in the model. In fact, you have already done that, when using the cbind(coef(model), confint(model)) syntax (no need to repeat that here). What information is conveyed in such a table that would not be conveyed in the text above? In your opinion, which is better for a poster -- text or table?
+
+ANSWER: We could see the parameter estimates for all predictors, as well as the intercept. If this were a paper, that would probably be important. But, in a poster, we can focus only on the most important results, which are the hypothesized effects. Thus, text would probably be preferred over table in this case.
+
+
+
+Figures are the undisputed champion of the poster presentation game. When used effectively, they can convey a lot of information with just a little bit of ink. So, for the remainder of the exercise, we will work on creating graphs that tell our story but also look good. We will focus on the second hypothesis, because for logistic regression, usually text or table is the most effective presentation format (unless you are comparing across predictors, in which case plotting the ORs might be helpful). 
+
+Up until now, we have been working on descriptive plots, using the observed data. One of the benefits of a figure is that we can show the observed data AND the model-estimated results, and the figure can illustrate how close the model got to the observed data. That's a lot of bang for our buck.
+
+We have the observed data, and we know the model-estimated difference between tx == ECT and tx == Other, because that is the slope. However, we wish to plot the observed MADRS scores by tx with the *estimated* mean change scores by tx, because those are adjusted for age of onset. In other words, we need the model-estimated means for each tx group. 
+
+### 27. To obtain the estimated means for each level of tx, we will use a new function, called emmeans. If you do not have this installed, you should enter install.packages("emmeans") in your console. The code below refers to the emmeans function within the emmeans package without actually loading it, which is why you see no library statement. Read through the code, and write in your own words what is happening.
+
+ANSWER: emmeans calculates the estimated marginal means (emm), which is the estimated mean at a given level of the predictor. It averages across levels of the other predictors.
+
+
+
+```{r}
+library(emmeans)
+emm.h2 <- emmeans::emmeans(model.h2, "tx") %>%
+  data.frame()
+emm.h2 
+```
+
+### 28. How do the results of emmeans compare to the observed mean of madrs_chg within each tx group?
+
+ANSWER: They are similar, in that ECT is larger than Other. But, the means themselves differ between the observed and model-estimated values.
+
+
+```{r}
+ect %>%
+  group_by(tx) %>%
+  summarize(mean(madrs_chg))
+```
+
+The reason that the observed and model-estimated means differ is that the model-estimated values are adjusted for the covariate. These model-estimated means are the values that correspond to our hypothesis. That is to say, when we are talking about the results of analysis or hypothesis testing, we should refer to these model-estimated values. NOT to the descriptive statistics we obtain in EDA. 
+
+### 29. Fill in the blanks to create a dot plot from the emmeans chunk above. Put the estimated mean on the Y axis, and tx group on the X axis. Be sure to include the lower and upper boundaries of the 95% confidence interval.
+
+```{r}
+ggplot(aes(x = tx, y = emmean), data = emm.h2) +
+  geom_point() +
+  geom_linerange(aes(ymin = lower.CL, ymax = upper.CL))
+```
+
+### 30. A general rule is that if you can show individual observed datapoints you should. Fill in the blanks to plot the observed madrs_chg data by tx using geom_jitter. Why did we use the argument height= 0?
+
+```{r}
+ggplot(aes(x = tx, y = madrs_chg), data = ect) +
+  geom_jitter(height = 0, width = 0.3)
+```
+
+OK, so we've got the two plots we want -- but they are separate. There are several ways to layer them, but we are going to accomplish this by referring to multiple datasets in the same ggplot object. The trick is that we can supply the dataframe and aes() statements separately to each geom. Return the code below -- see how the ggplot() funtion on its own draws a blank canvas. With each geom, we are adding a layer to that canvas.
+
+```{r}
+ggplot()
+```
+
+
+### 31. Fill in the blanks (referring to the code from above) to plot the estimated marginal means with 95% over the observed data. 
+
+
+```{r}
+ggplot() +
+  geom_jitter(aes(x = tx, y = madrs_chg), data = ect, height = 0, width = 0.2) + #this should be the jittered plot for madrs_chg versus tx
+  geom_point(aes(x = tx, y = emmean), data = emm.h2) + #this should be the dot plot for the estimated marginal means by tx
+  geom_linerange(aes(x = tx, y = emmean, ymin = lower.CL, ymax = upper.CL), data = emm.h2) #this should be the error bars for the dot plot of estimated marginal means
+```
+
+### 32. The pieces are in place! But, this is not a very attractive graph. What problems do you see? Come up with your own thoughts, but do check the solution file.
+
+ANSWER:
+
+### 33. Add the following arguments to the geoms (OUTSIDE of the aes statement) in order to make the estimated marginal means larger and more visible than the observed data: color = "darkred", shape = "square", size = 3.  (copy your plot syntax from above and add to it -- check the solution file!)
+
+```{r}
+
+```
+
+There are a few methods of referring to colors in r. Here is an introduction to this:https://r-graph-gallery.com/ggplot2-color.html
+
+### 34. Change the Y and X-axis titles to something meaninful by adding the functions ylab() and xlab(). Add these in the same way you add geoms to the ggplot object. (copy your plot syntax from above and add to it -- check the solution file!)
+
+```{r}
+
+```
+
+### 35. Add a title to the plot that lets readers know that this is figure 1, that it shows the results of a general linear model, and that both observed data and model-estimated means are plotted. Use the ggtitle() function; you may want to use the subtitle argument.(copy your plot syntax from above and add to it -- check the solution file!)
+
+```{r}
+
+```
+
+This is better than we started with, but that gray background is distracting. It is helpful to have a horizontal line at zero, to help the reader see where the "no change" point is, but otherwise the gray in the background is color without information. To adjust things like color and gridlines, we need to adjust the theme of the ggplot object. Pretty much everything about the appearance can be controlled with the theme function (here is the documentation: https://ggplot2.tidyverse.org/reference/theme.html). If you can dream it, you can do it.
+
+First, run the following code to save our plot as an object -- as you'll see, we can just add to the saved object. This is just to make sure we are working with the same base graph. 
+
+```{r}
+fig1 <- ggplot() +
+  geom_jitter(aes(x = tx, y = madrs_chg), data = ect, height = 0, width = 0.2, color = "gray") +
+  geom_point(aes(x = tx, y = emmean), data = emm.h2, shape = "square", size = 3, color = "darkred") +
+  geom_linerange(aes(x = tx, y = emmean, ymin = lower.CL, ymax = upper.CL), data = emm.h2, color = "darkred") +
+  xlab("Treatment received") +
+  ylab("Change in MADRS after treatment") +
+  ggtitle("Figure 1. Results of general linear model",
+          subtitle = "Estimated marginal means (95% CI) in red; observed data in gray")
+```
+
+
+Let's start by looking at some stock themes. You can find a list here: https://ggplot2.tidyverse.org/reference/ggtheme.html . I listed a few for you. Try more, if you want.
+
+```{r}
+fig1 + theme_gray() # this is the default
+fig1 + theme_void() # whoa...no this is bad! it got rid of axis labels
+fig1 + theme_bw() # this is pretty good...but all of the grid lines are there and still distracting
+fig1 + theme_classic() # I could live with this!
+```
+
+You can also control individual components of the theme by  using the function theme(). This can be added to an object even after one of the default themes. Here, I've told it to bold the axis titles (I could refer to them individually using axis.title.x or axis.title.y).
+
+```{r}
+fig1 + 
+  theme_classic() +
+  theme(axis.title = element_text(face = "bold"))
+```
+
+### 36. Build on the chunk above to bold the title (plot.title) and italicize the subtitle (plot.subtitle). 
+
+```{r}
+
+```
+
+### 37. We removed the gridlines by using theme_classic. But, it would be nice to still have a horizontal reference line at zero. Use the function geom_hline() to add a dotted black reference line at y=0. Practice using the reference information to help you understand how to do this: https://ggplot2.tidyverse.org/reference/geom_abline.html
+
+```{r}
+
+```
+
+This plot is good enough! We need to save it as at least 300 DPI, so when our collaborators print their poster it isn't grainy. First, we need to save the final graph as an object. I'll just overwrite the existing fig1:
+
+```{r}
+fig1 <- fig1 + 
+  geom_hline(yintercept = 0, linetype = 2) +
+  theme_classic() +
+  theme(axis.title = element_text(face = "bold"),
+        plot.title = element_text(face = "bold"),
+        plot.subtitle = element_text(face = "italic"))
+```
+
+Next, we are going to use the ggsave() function. We need to supply the object to be saved, the location to save it at, the DPI, and the dimensions of the figure. Our collaborators told us that they reserved a roughly 4" tall by 3" wide space for the figure on the poster, so those are the dimensions we use. 
+
+### 38. Change the file location to match your machine if necessary, and then run the code. Open the file. Do you see any problems?
+
+ANSWER:
+
+```{r}
+ggsave(fig1, filename="fig1.tiff", 
+       dpi = 300, height = 4, width = 3, units = "in")
+```
+
+We have a few options regarding the title. We could make it smaller, or wrap the text. The best option is probably for the collaborators to make the title separately, so that it can have a different width than the plot itself. So, we will add more theme statements to the figure -- this time, we use the element_blank() argument to omit the title and subtitle completely.
+
+Make sure you change the file location before running the following code.
+
+```{r}
+fig1.notitle <- fig1 +
+  theme(plot.title = element_blank(),
+        plot.subtitle = element_blank())
+
+ggsave(fig1.notitle, filename="fig1better.tiff", 
+       dpi = 300, height = 4, width = 3, units = "in")
+```
+
+
+# THE END 

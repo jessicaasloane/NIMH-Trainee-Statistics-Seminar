@@ -1,0 +1,304 @@
+---
+title: "Logistic regression exercise"
+output: html_notebook
+---
+
+Make sure you are using the GLZ exercise dataset (langnew.Rds), which we will call lang. As a reminder, the data we've been working with are Vineland Adaptive Behavior Scales scores for people with one of three developmental synaptopathies. Here are the descriptions of the variables:
+
++ asd: Whether the individual has an autism spectrum disorder diagnosis or not
+
++ dx: The developmental synaptopathy diagnosis for the individual (PTEN, PMS, or TSC)
+
++ age: Chronological age in years
+
++ expressive_ae : The age (in months) that corresponds to the person's expressive language ability level on the Vineland Adaptive Behavior Scales
+
++ comm : This is a standard score (like an IQ score: population mean = 100, sd = 15) which describes the person's overall communication ability relative to their peers, as measured by the Vineland Adaptive Behavior Scales
+
+## 0. Load the tidyverse library and the langnew.Rds file, which you should call lang. You'll neeed the library functions and the readRDS functions. 
+
+```{r message=F}
+library(tidyverse)
+lang <- readRDS('/Users/sloanejl/Library/CloudStorage/OneDrive-NationalInstitutesofHealth/NIMH Trainee Statistics Seminar/Session 3 Generalized Linear Model/langnew.Rds')
+```
+
+In the past two exercises we did EDA and model-fitting for the first two hypotheses provided by our collaborator, which we were able to use the basic general linear model for, without any alterations. Today, we will work on a third hypothesis that our collaborator sprung on us. Although this hypothesis requires the generalized linear model, specifically logistic regression, you'll see that not much is different in our process.  
+
+The third hypothesis that our collaborator has sent (absent any theoretical rationale, as per usual) is as follows:
+
+3. People with better communication ability will be less likely to have an ASD diagnosis, regardless of diagnostic group (include dx only as covariate).
+
+# Exploratory Data Analysis
+
+## 1. Fill in the blanks to use the filter() and !is.na() functions to remove observations which are missing any of the three hypothesis variables (comm, asd, dx) from the dataset. You should have 289 observations left over. This is called complete case analysis, and because of our previous EDA where we noted that there are few missing data, we feel comfortable with it.
+
+```{r q1}
+lang <- lang %>%
+  filter(!is.na(comm), !is.na(asd), !is.na(dx))
+```
+
+## 2. Based on the hypothesis (and the section topic), we know that we need to tweak our model to accomodate the binary outcome variable. Recall that the linear model generalized to use a binomial distribution rather than a normal distribution is called "logistic regression." An important consideration for logistic regression is cell size. Define cell size, then report cell size for both asd and asd-by-dx. You can use either the table() function or the combination of group_by() and count().
+
+Response: Cell size is...
+
+```{r q2}
+table(lang$asd) # get count of each group in asd
+lang %>% # get count of each group in asd by dx
+  group_by(asd, dx) %>% 
+  count()
+```
+
+The cell size is a little small for the PMS group but overall there is nothing worrisome here.
+
+
+## 3. The function we will use to perform logistic regression, glm(), requires that the outcome be numeric and coded as 0 and 1, where 1 is the event of interest (in this case, an ASD diagnosis). Check whether lang$asd will work by using the str() function. Is it numeric, coded as 0 and 1? 
+
+```{r q3}
+str(lang)
+```
+
+## 4. Fill in the blank to create a new variable called asd_bin, using the mutate() and case_when() functions, which is 0 when asd = No ASD and 1 when asd = ASD. Do not forget to check the solution if you're not sure about the case_when function.
+
+
+```{r q4}
+lang <- lang %>%
+  mutate(asd_bin = case_when(asd == "No ASD" ~ 0,
+                             asd == "ASD" ~ 1))
+str(lang)
+```
+
+Remember, case_when returns values for a new variable (asd_bin) depending on some conditions. You state the first condition, and if it's true, the function will return what comes after the tilde. If it's not true, it will move onto the next condition.
+
+## 5. Double-check your work in question 4 by making a crosstabulation of lang$asd and lang$asd_bin using the table() function.
+
+```{r q5}
+table(lang$asd, lang$asd_bin)
+```
+
+
+## 6. Perform targeted EDA by creating a graph that communicates relevant information regaring all three variables. Hint: use the facet_wrap command. Check the solution file for another hint if you're not sure how to start this.
+
+```{r q6}
+# asd, dx, comm 
+# fill is only changing the color, not actually the graph. facet_wrap is treating each group differently
+lang %>% ggplot(aes(y = comm, x = asd, fill = asd)) +
+  geom_boxplot() +
+  geom_point() + 
+  geom_jitter(height = 0, width = 0.3) +
+  facet_wrap(~dx)
+```
+
+## 7. Review the figure above to check for:
+*a. sufficient cell size*
+looks sufficient to me, except no asd+PMS is pretty small 
+
+*b. extreme observations*
+none 
+
+*c. general direction of effects*
+groups of no asd vs asd look pretty similar 
+
+
+# Model-fitting
+
+Recall the hypothesis: People with better communication ability will be less likely to have an ASD diagnosis, regardless of diagnostic group.
+
+## 8. Which one of these statements is the correct way to restate the hypothesis in terms of odds ratios (remembering that ASD = 1 and no ASD = 0). 
+
+a. The OR for comm is expected to be GREATER than 1.0.
+b. The OR for comm is expected to be LESS than 1.0.
+
+probably less than 1 because the groups (asd vs no asd) don't look very different 
+
+
+The first step in logistic regression is to fit the model using the function glm(). The model is specified in the same way as the lm(), with Y ~ X1 + X2, but includes a new argument family = binomial, which specifies that the expected distribution is binomial (instead of normal, which is the default in standard general linear model).
+
+## 9. Fill in the blanks to fit a binomial logistic regression model using glm() to the lang dataset. Make sure to use the asd_bin and comm variables. Save the resulting model as lang.fit.
+
+```{r q9}
+lang.fit <- glm(asd_bin ~ comm + dx, data = lang, family = binomial)
+
+lang.fit #return model object to be sure there were no errors
+```
+
+# A short detour about probability and logit
+
+The next stage is to determine whether the logistic regression model is appropriate for the data by checking assumptions. We are going to take a time-out from model fitting in order to explore and understand these assumptions. 
+
+## 10. What are the two assumptions we are required to make when we interpret logistic regression?
+
+(1) residuals are independent, (2) relationship between the predictor(s) and logit of the outcome is linear
+
+
+## 11. Define probability.
+likelihood of an outcome, on a 0-1 scale 
+
+## 12. Our linearity assumption is about the relationship of the predictor to the logit of the outcome, NOT the probability of the outcome. In order to describe the difference between probability and logit, let's calculate the probability of asd for each of the three dx groups in the lang dataset. Follow these steps:
+
+*1. create a new dataframe called probs, and assign the lang dataframe which you pipe to the next step.*
+
+*2. use group_by() to group the dataframe by dx. pipe to next step.*
+
+*3. use the summarise() function to create a new variable p which is the mean of asd_bin*
+
+*4. view the probs dataframe you've made. What does the column p represent?*
+
+
+```{r q12}
+probs <- lang %>% 
+  group_by(lang$dx) %>% 
+  summarise(p = mean(asd_bin)) 
+
+probs
+
+```
+
+## 13. The reason why we use logit-units instead of probability is because a logit can be any real number, from negative infinity to positive infinity. In contrast, what are the numeric bounds (i.e., the minimum and maximum possible values) of a probability? 
+
+Response:0-1
+
+## 14. What is the formula to transform a probability into odds? What is the formula to turn odds into a logit? Use substitution to show how to turn p into a logit.
+
+Response: 
+prob into odds: p/(1-p)
+odds into logit: log(p/[1-p])
+
+## 15. Use the formula from above to create a new column, logit, in the probs dataset. You'll start with the probs dataset and pipe it to the mutate() function. Print the resulting dataset.
+
+```{r q15}
+probs %>% 
+  mutate(logit = log(p/(1-p)))
+```
+
+## 16. Reviewing the formula and output from above, what can you conclude about the sign of a logit for a probability that is less than 0.5? What about when the probability is greater than 0.5?
+
+Response:
+For a p less than 0.5, that means less than half the sample had a value of 1 and that the best prediction from the data would be no event. in this case, we're looking at the TSC diagnosis, the logit is negative, which means that the event is less likely than no event. 
+
+when probability is greater than 0.5, indicating more than half the sample had a value of 1, and therefore the best prediction from the data is that there will be an event, the logit is positive. logits are positive when the event is more likely than no event
+
+
+
+
+
+
+The point of all of this is to give you an intuitive feel for the meaning of logits. More negative values occur when the event is rare and more positive values occur when the event is common. Zero is the fulcrum for logits. Let's get back to the task at hand, which is to evaluate the assumption of linearity between comm and the logit for asd_bin.
+
+# Return to model-fitting 
+
+Recall that in order to evaluate the assumption of linearity between our predictor and the logit of the outcome, we need to categorize our continuous predictor. Categorizing a continuous variable is bad, but we are just doing it for the purposes of inspection. We just don't have a choice--in order to calculate a logit, we need more than one observation, so we have to chunk our independent variable in some way. 
+
+For this, we will use a new function called cut(). This function categorizes a column based on the breaks that you provide it. We want four equal groups, so we need to provide five breaks: min to 25th percentile, 25th to 50th percentile, 50th to 75th percentile, and 75th percentile to max. We obtain the percentiles using the quantile() function, which you've seen before, but we pass -Inf and Inf (stands for infinity) instead of the min and max values. This is because the cut function excludes on the lower and upper boundaries, so if we used the min value, observations that had the min score would be set to NA. 
+
+Review this code to make sure you understand what each step is doing. Run it.
+
+```{r}
+lang$comm_cut <- cut(lang$comm, 
+                    breaks = c(-Inf, quantile(lang$comm, c(.25, .50, .75)), Inf))
+```
+
+## 17. Use table() or group_by() and count() to check that the categories we made in the previous code chunk (lang$comm_cut) are similar in size. We don't necessarily expect them to be equal, because of ties in the data. 
+
+```{r q17}
+table(lang$comm_cut)
+```
+
+Now, we need to calculate the logit of the outcome for each comm_cut group. You have already done this for each dx group above, so you've been given the tools--I will provide less scaffolding.
+
+## 18. Fill in the blanks to calculate the probability and logit for each comm_cut group in the lang dataset and save the result as a dataframe called lang.logits. What are the dimensions (number of rows and columns) of the new dataframe?
+
+
+```{r q18}
+lang.logits <- lang %>%
+  group_by(comm_cut) %>%
+  mutate(p = mean(asd_bin)) %>%
+  mutate(logit = log(p / (1-p))) 
+
+lang.logits #return new data frame to inspect it
+```
+
+## 19. To evaluate the assumption, we plot the logits and look for a monotonic function. Monotonic means always decreasing or always increasing--basically, no elbows. Use ggplot() with geom_point() to create a plot where logit is on the Y axis and comm_cut is on the X-axis, using the lang.logits. Based on this plot, does our assumption of linearity seem reasonable?
+
+
+```{r q19}
+lang.logits %>% ggplot(aes(y = logit, x = comm_cut)) +
+  geom_point() + 
+  geom_line(group = 1) +
+  ggtitle("Logits by age group")
+
+```
+
+It is worth noting that we don't want to be too literal in interpreting these plots, especially when sample size is small. If we note a pattern that looks non-linear, it is a good idea to generate the confidence intervals around p, and the corresponding logits. We can find the CI by using the SE of p, which is simply sqrt(p*(1-p)/n). We would then be looking for evidence that a linear relationship is compatible with the observed data, even if the means themselves are not linear. 
+
+Finally, we should check for influential observations. This is not an assumption, but we want to know if there are some extreme values (in this case, extreme values of age) which might be influencing results.
+
+## 20. Fill in the blanks to create a new column in lang called resid.std, which contains the standardized residuals from the lang.fit model. You'll use the residuals() function with the argument type = "pearson". You can find an example of this in the logistic regression demo we reviewed today (or in the solution!).
+
+```{r q20}
+lang$resid.std <- residuals(lang.fit, type = "pearson")
+```
+
+## 21. Use the filter() function applied to the lang dataframe to determine whether there are any participants with a resid.std value > 3 or < -3. This would mean that their residual value (in logits) is more than 3 standard deviations away from the average, and that would mark them as a potentially influential observation. 
+
+
+```{r q21}
+lang %>% 
+  filter(resid.std > 3)
+
+lang %>% 
+  filter(resid.std < 3)
+
+# There are no observations with an absolute value of standardized residual greater than 3. If we did see any, we might choose to run a sensitivity analysis with them excluded, to ensure that our interpretation did not change.
+
+```
+
+
+# Statistical interpretation of logistic regression
+
+We are satisfied that our assumptions are met, so we can go ahead and interpret the results of our model, which we saved as lang.fit. Let's look at it. Just like with lm(), returning the model object (lang.fit) only shows the very basic information of parameter estimates and some fit statistics. We'll need to use some additional functions in order to obtain the information we want.
+
+```{r}
+lang.fit
+```
+
+## 22. Use your old friend summary() to obtain the SE and test statistics for the parameters in lang.fit. Recall that dx is a factor, and remember about parameters for categorical predictors. Why are there only two coefficients for dx, even though there are three values?
+
+
+
+```{r q22}
+summary(lang.fit)
+
+# only two coefficients because the first category is used as a reference (in this case, PMS), meaning that the parameter estimate for dx = PTEN is relative to PMS, or the dif in logit between PMS and pTEN is 
+```
+
+
+## 23. The parameter estimates in your summary() output are in logit units. This is not the standard way of reporting the results of logistic regression. What do we need to do to turn these parameters into odds ratios?
+
+We need to exponentiate that number to turn these parameters into ORs
+
+
+
+## 24. Fill in the blanks to use the exp(), coef(), and confint() functions to return the odds ratios for the parameter estimates in lang.fit. If you're not sure how to do this, check the solution or the demostration file from earlier today. What is the odds ratio for comm, with 95% CI?
+
+
+
+```{r q24}
+exp(coef(lang.fit)) #exponentiate the coefficients of lang.fit
+
+exp(confint(lang.fit)) #exponentiate the 95% CI for the coefficients of lang.fit
+```
+
+## 25. Does the result of this model support the hypothesis, which is that better communication ability will be associated with a lower likelihood of ASD diagnosis?
+
+No, it does not support it. This is because the OR is basically 1, meaning that each additional comm point doesn't really change the odds of an asd diagnosis for an individual. Further, the 95% CI is pretty much centered over 1, so there isn't even a hint of an effect. 
+
+
+
+# The end
+
+You've reached the end of the logistic regression exercise! One thing to consider about this analysis is that the collaborator instructed you to include dx only as a covariate. Typically, we evaluate the potential for an interaction, which happens when the effect of one variable depends on another. Here, it is possible that the relationship between comm and ASD might differ across dx groups. It would be good practice to check for that, although we did not do it here because we were focused on the basics. It turns out that interactions in logistic regression are very complicated, because there may be an interaction at the logit level that isn't observed when we express as odds ratio. But, that is for a more advanced class!
+
+
+
+
+

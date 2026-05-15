@@ -1,0 +1,497 @@
+---
+title: 'Week 2: GLM Exercise'
+output:
+  html_document:
+    df_print: paged
+---
+
+Last week, you worked with a dataset from your collaborators on a project concerning several developmental synaptopathies (read more about those conditions here: https://www.rarediseasesnetwork.org/cms/dsc/Learn-More/Disorder-Definitions). You started the first phase of EDA to clean the dataset, and today we are going to finish this by producing some bivariate plots. Then, we will transition into the model-fitting stage of the EDA, focused on the general linear model. Finally, we will work on interpreting the results.
+
+
+# Set up the environment
+
+The first thing we must do in any session is to load the necessary packages and data that we'll be working with. I like to do this at the top of the file, just to keep things neat. Today, we'll be working in tidyverse, so that's the only package we need to load.
+
+### Q1. Fill in the blanks below (____) to load the tidyverse package.
+
+```{r fib set up environment}
+library(tidyverse)
+```
+
+
+Today we will continue working with the dataframe lang from last week. To make sure we are working with the same version, however, I have provided an RDS file. This is the result of a saveRDS() command, which saves the entire dataframe is saved. That way, you can load it into your environment, and any specifications you made (for example, factor levels and labels) will be retained. This might not seem like a big deal right now, but it will come in handy eventually. Let's use the readRDS command to create an object (we'll just call it lang) from the Rds file I provided. 
+
+Make sure you change the location of the lang.Rds file to wherever you've got it on your computer. If it is in the same folder as this markdown file, you may not need to change anything.
+
+```{r}
+lang <- readRDS(file="lang.Rds") #Make sure to update the file location, and use forward slashes (/) or double back slashes (\\) instead of single backslashes (\)
+```
+
+
+Remember from last week that we learned it is good practice to inspect a dataset that we're using for the first time. You made a version of this last week so you should be familiar with it, but humor me and inspect it anyway.
+
+### Q2. Insert a chunk to inspect the dataset by printing the first six and/or the last 6 rows of the object lang. The goal here is just to see what the data look like. Make note of how many variables there are and what type each is (numeric/integer or character) and remind yourself what the variables represent (check the solution!).
+
+```{r}
+head(lang)
+tail(lang)
+str(lang)
+```
+
+
+
+
+
+
+
+# Bivariate plots in ggplot
+
+We have learned the general structure of ggplot, and some basic geoms. But, none of the plots we produced is particularly interesting. That's because they are univariate plots. You're often better off with a table if you have only one variable. Graphs are very useful to show relationships among two or more variables.
+
+Let's start with two qualitative variables, which we can represent using a grouped bar chart. The two qualitative variables in this dataframe are asd_f and dx_f. Read through the code below before submitting it. Note that we have two aes() statements; one in the ggplot function and one in the geom_bar function. The aes statements "inherit" from the ggplot function aes statement, unless you tell it otherwise. In this case, we already specified the x variable in the ggplot aes statement, so in the geom_bar statement we are adding the fill. You could put both in geom_bar only, or both in ggplot only, and get the same result.
+
+```{r grouped barplot}
+lang %>%
+  ggplot(aes(x= asd_f)) + 
+  geom_bar(aes(fill = dx_f)) 
+
+```
+
+
+
+### Q3. What information does the plot above convey to you? Your collaborator specifically asked for the count of each study group (PMS, PTEN, TSC) that has ASD. How would you change the code above to create that graph? Hint: it involves the x = and fill = arguments.
+
+```{r}
+lang %>%
+  ggplot(aes(x= dx_f)) + 
+  geom_bar(aes(fill = asd_f)) 
+
+```
+
+
+
+
+
+
+
+Now, let's move on to the combination of qualitative and quantitative. We are interested in plotting the age (quantitative variable) by dx_f (qualitative variable). Our heuristic approach from lecture says that a grouped boxplot would be a good place to start.
+
+Here, we are going to spend more time understanding the effects of the arguments group, fill, and color, which are  similar. Run the code to create the three plots below and observe the differences.
+
+```{r}
+lang %>%
+  ggplot(aes(y = age, group = dx_f)) +
+  geom_boxplot() 
+
+lang %>%
+  ggplot(aes(y = age, fill = dx_f)) +
+  geom_boxplot()
+
+lang %>%
+  ggplot(aes(y = age, color = dx_f)) +
+  geom_boxplot()
+```
+
+
+### Q4. When we used group = dx_f, it created three boxes, one for each level of dx_f. Do you know which box belongs to which level of dx_f? Is that problem solved by the other two options (color or fill)?
+
+No we do not, and yes, this problem is soled by color and fill. 
+
+
+
+### Q5. It would be more efficient and conventional to label the boxes on the X-axis. To do that, we need to map dx to the X axis in the aes statement. Fill in the blank below to complete this task, and observe the result. 
+
+```{r}
+lang %>%
+  ggplot(aes(y = age, x = dx_f, fill = dx_f)) +
+  geom_boxplot()
+```
+
+
+### Q6. In lecture, we discussed that when possible, it is good practice to show the actual data overlaid on a boxplot. It is easy to layer geoms by simply adding them. In the code below, fill in the blank with the appropriate geom to obtain a scatterplot. The dots should appear in a straight line, aligned at each level of dx_f. Can you think of any problems with this (hint: the technical term for what you're observing is "overplotting").
+
+
+
+```{r}
+lang %>%
+  ggplot(aes(y = age, x = dx_f)) +
+  geom_boxplot() +
+  geom_point()
+```
+
+
+One solution to this is to use a different geom, called geom_jitter(), which does exactly what it implies: geom_jitter adds some noise to your data, in order to reduce overplotting. The meaning of this may be more clear when you use it. Run the code below.
+
+```{r}
+lang %>%
+  ggplot(aes(y = age, x = dx_f)) +
+  geom_jitter(height = 0, width = 0.1) + #note that we use this instead of geom_point. the arguments height= and width= control how much each point is moved (jittered). Here, we set height to zero because we don't want the age value to be changed. But, we can play around with width, which controls how much the points are moved left-to-right (on the X-axis). To get a sense of what the height and width arguments are doing, change their values and observe the effects.
+  geom_boxplot(outlier.shape = NA) + #note that I added the outlier.shape argument and set it to NA. this suppresses outliers, which would be shown as a black dot, because I am adding the individual datapoints with the next geom. the outliers would be redundant. 
+  ggtitle("a little jitter in width only") 
+
+
+lang %>%
+  ggplot(aes(y = age, x = dx_f)) +
+    geom_jitter(height = 0, width = 0.3, alpha = 0.3) + #alpha adds tranlucency to the points to make the boxplot easier to see
+  geom_boxplot(outlier.shape = NA, fill = NA, size = 1.25) +  # Fill is set to NA so I can see the datapoints through the box. Size is 1.25 just to make the lines a little easier to see.
+  ggtitle("medium jitter in width only")
+
+lang %>%
+  ggplot(aes(y = age, x = dx_f)) +
+    geom_jitter(height = 0.5, alpha = 0.3, width = 0.5) +
+  geom_boxplot(outlier.shape = NA, fill = NA, size = 1.25) + 
+  ggtitle("lots of jitter in both directions",
+          subtitle = "not very interpretable!")
+```
+
+
+We learned about the arguments color and fill earlier. Even though we have dx_f on the X-axis, perhaps we want to also have each group be a different color. Let's see what happens when we use fill, color, or both. 
+
+### Q7. Record below which parts of the graphs are affected by color and fill. Of the three graphs below, the last (using both color and fill) is clearly the least effective. Why is that?
+
+  + Which parts are affected by color : the first graph where the points are not colored 
+  
+  + Which parts are affected by fill : the data points on first and third groups that are covered up by the fill
+
+  
+
+```{r q7}
+lang %>%
+  ggplot(aes(y = age, x = dx_f, fill = dx_f)) +
+  geom_jitter(width = 0.1) +
+  geom_boxplot(outlier.shape = NA) + 
+  ggtitle("fill only")
+
+lang %>%
+  ggplot(aes(y = age, x = dx_f, color = dx_f)) +
+  geom_jitter(width = 0.1) +
+  geom_boxplot(outlier.shape = NA, fill = NA) + 
+  ggtitle("color only")
+
+lang %>%
+  ggplot(aes(y = age, x = dx_f, fill = dx_f, color = dx_f)) +
+  geom_jitter(width = 0.1) +
+  geom_boxplot(outlier.shape = NA) + 
+  ggtitle("fill and color")
+```
+
+
+### Q8. Finally, let's work with a combination of quantitative and quantitative. Recall that the scatterplot is the appropriate figure for this combination. The geom for a scatter plot is geom_point(). Fill in the blanks below to produce a scatterplot for age on the horizontal axis and expressive_ae on the vertical axis. What is the warning about?
+
+
+
+```{r q8}
+lang %>%
+  ggplot(aes(x = age, y = expressive_ae)) +
+  geom_point()
+```
+
+There are a few things to note here:
+
+a. We got a warning ("Removed 5 rows containing missing values (geom_point)."). Recall from our initial EDA that we are aware of missing data on expressive_ae, so this is unsurprising. ggplot doesn't know where to put them on this graph, so it simply excludes them.
+
+b. Overplotting is happening here. That's because all of the numbers are integers, so it's unsurprising that we have duplicates. We could use geom_jitter (you are welcome to try that and see what you think). However, that is less ideal here because we'd technically be misrepresenting the data. Above, the jitter moved the points on the X-axis, which was OK because they still clearly had the value of whatever factor level was appropriate. Here, both axes are numeric, so jittering will change the meaning. 
+
+In this situation, we might prefer to use transparency as a method to account for overplotting. If the points are transparent, then the opacity of the symbol conveys how many datapoints are there. Again, this might be easier to understand by viewing. Run the following code and compare the result to the figure above.
+
+
+```{r}
+lang %>%
+  ggplot(aes(x = age, y = expressive_ae)) +
+  geom_point(alpha = 0.3) #the argument alpha controls the transparency. 1.0 = no transparency, 0 = fully transparent. Play around with changing this value to see the effects.
+```
+
+
+You can see that we added the alpha = 0.3 argument to geom_point, which had the effect of making the markers somewhat transparent. That allows us to see where points are landing on top of one another. You can play around with that alpha level to see whether less or more transparency is more to your liking.
+
+Have you noticed that sometimes arguments go inside the aes() statement and sometimes they do not?  The general rule here is that arguments which are dynamic, referring to something in the dataset, go inside the aes(). 
+
+
+
+### Q9. Make a scatterplot of comm versus age ("versus" in the context of a graph is read as "Y versus X"). Make each point of the scatterplot a different color depending on the individual's value of dx_f. Do you see any patterns?
+
+```{r}
+lang %>% ggplot(aes(x = comm, y = age, color = dx_f))  +
+  geom_point()
+```
+
+
+
+
+# Model fitting
+
+Having completed our EDA, we can move into our model fitting. Just to make sure that we are starting with the correct dataset, please reload lang.RDS. 
+
+```{r reload lang dataframe}
+lang <- readRDS(file="lang.RDS") 
+```
+
+
+Today, we are going to work with two boring hypotheses from our collaborator. Later, we will talk more in-depth about how the analytic plan derives from the hypotheses. For now, suffice it to say that the GLM is the correct starting point.
+
+1. If expressive language ability improves over time in these genetic conditions, then older participants will have higher expressive language developmental level (expressive age equivalents) than younger participants. Our model will predict expressive_ae from age.
+
+2. If language development is most impaired in PMS and least impaired in PTEN, then communication ability relative to peers (Vineland Communication standard scores) will be lower in PMS than in TSC and PTEN. Our model will predict comm score from dx_f.
+
+
+
+### Q10. Chronological age is in units of years, while expressive_ae is in units of months. Consider that the interpretation of the slope of the model for hypothesis 1 would be: "expected months change in age equivalent for each year change in chronological age." Can you think of a way to improve this?
+
+We would multiply the age column by 12 to get it in expressive age, or divide expressive age by 12 to get it in age, and make it a new column
+
+
+
+
+### Q11. The following code uses the mutate function to create a new variable, expressive_ae_yr, that is expressive_ae converted to years. Use the method of your choice to print the mean of expressive_ae_yr and expressive_ae -- the mean of expressive_ae should be 12 times the mean of expressive_ae_yr. If it is, huzzah! Your transformation has worked. 
+
+
+
+```{r }
+lang <- lang %>%
+  mutate(expressive_ae_yr = expressive_ae / 12)
+
+summary(lang)
+
+summary(lang[,c("expressive_ae", "expressive_ae_yr")])
+
+mean(lang$expressive_ae, na.rm = T) / mean(lang$expressive_ae_yr, na.rm = T) # verify 
+
+```
+
+
+Remember that in order to evaluate the tenability of our assumptions, we have to first make the assumptions. Let us run the planned model! We established that this should be the most basic GLM.
+
+### Q12. What are the assumptions that we wish to make about the residuals in the linear model?
+
+(1) normal distribution, (2) independent, (3) mean of zero, and (4) constant variance 
+
+
+
+### Q13. Recall that we use the function lm(y ~ x, data = dataname) to run the basic linear model. Fill in the blanks to create a new object called lm.h1 to store the lm() results for hypothesis 1. You'll need to ensure that you are using the correct variable for Y and the correct variable for X. Return the object, just to make sure there were no errors in running it.
+
+```{r}
+lm.h1 <- lm(expressive_ae_yr ~ age, data = lang)
+lm.h1
+```
+
+
+### Q14. Consider the distributional assumptions about the residuals (normally distributed, mean of zero, constant variance). We can use the plot() function to obtain the necessary graphs to evaluate these assumptions--we just need to pass the model stored as lm.h1 to the function. Insert a chunk and do that now. What is your impression for each of the assumptions:
+
+  1. That they are independent from one another : can't evaluate from these plots
+  2. That they are normally distributed : we look at the q-q residuals plot and see if it's a straight line. since it's not and bends under the line towards the tail
+  3. That they have a mean of zero: plot 1 shows us this because of straight red line centered around zero
+  4. That they have constant variance (homoscedastic): no because of plot 1
+
+```{r}
+plot(lm.h1)
+```
+
+
+
+But, what about that first assumption, regarding independence? Recall that this assumption is not one that can be formally tested; instead, it is a theoretical exercise. Here, we know that there is only one observation per person, so we can rule out that source of dependence. 
+
+
+### Q15. Can you think of a reason why some observations may be more like others in this study? In other words, can you think of how this study might be violating the assumption of independence? This is a fairly vague question, so don't be shy about consulting the solution!
+
+The diagnosis groups are going to be genetically similar so they are less independent. 
+
+
+
+We can explore the possibility that there is a lack of independence, simply by looking at the relationship between the residuals and the diagnosis variable. First, we need to add the residuals from lm.h1 to the dataframe. We do this by assigning the result of the residuals() function to the new variable residuals in the lang dataframe.
+
+```{r add residuals}
+
+lang$residuals.h1 <- NA # creates an empty variable
+lang[which(!is.na(lang$expressive_ae_yr)),]$residuals.h1  <- residuals(lm.h1) # adds residuals from the model into the new variable, but only in rows where expressive AE is not missing
+
+```
+
+
+### Q16. Make a boxplot of the new variable residuals.h1 by the diagnosis variable. The residuals should look very similar both in mean and spread across groups, if we are not violating the assumption of independence. What does this figure suggest about our assumption of independence?
+
+```{r}
+lang %>% ggplot(x = )
+```
+
+
+
+
+
+In this case, violation of the first assumption actually has more to do with an omitted variable. Meaning, there is an important explanatory variable in our dataset (dx_f) that is related to expressive_ae_yrs. Without accounting for it in our model, we cannot make the assumption of independence. So, the logical next step would be to include dx_f as a covariate in our model, which we do with a plus (+) sign. See below.
+
+
+```{r}
+lm.h1a <- lm(expressive_ae_yr ~ age + dx_f, data = lang)
+lm.h1a
+```
+
+
+
+### Q17. Adding dx as a covariate improved the tenability of the independence assumption. Did it improve the tenability of other assumptions? 
+
+
+
+
+
+
+
+
+This is the end of model fitting for hypothesis 1! That was it! We will carry forward lm.h1a as the final model. For now, let's hold off on interpreting, so you can practice model fitting for hypothesis 2. I'm not going to give you much more than instructions here--revisit the last chunk of questions (or the solution file) to remind you which commands to use.
+
+
+### Q18. Create a new object called lm.h2 that stores the result of the lm() model for hypothesis 2.
+
+
+
+### Q19. Use plot() to investigate the residuals of lm.h2. Do the assumptions appear tenable? 
+
+  1. That they are independent from one another : 
+  2. That they are normally distributed: 
+  3. That they have a mean of zero: 
+  4. That they have constant variance (homoscedastic): 
+
+
+
+
+# Statistical interpretation of the final models
+
+As a reminder, up to this point we have performed EDA to learn about our data, then we did model fitting where we did EDA on the residuals to determine whether the assumptions of our model were reasonable. Based on that, we made a change to our planned model for hypothesis 1. Now, we are satisfied and ready to do the statistical interpretation of the results of the model -- in other words, to look at the parameters. 
+
+A note about covariates (i.e., more than one predictor): Recall that we (OK, I) decided to add dx_f as a covariate to the hypothesis 1 model, even though it was not specified a priori. We did not discuss covariates in class. There is a lot of nuance to discuss here, but we will only brush the surface today. When we have more than one explanatory variable in the model, we interpret the slope for a given variable as the information the variable tells us about the outcome, above and beyond what the covariate tells us. Here, for example, we would interpret the slope of age as what additional information we can gain about expressive age equivalent, after we already know diagnosis.
+
+As a rule, you should not go searching for covariates in your dataset. In this case, we found a logical error by our collaborator; diagnosis should have been included in their hypothesis. 
+
+### Q20. Submit the lm object for hypothesis 1 (lm.h1a) to your old friend, the function summary(). Because of the type of object that lm.h1a is, summary() already knows what to show you.
+
+
+
+
+
+
+Let's review the pieces. 
+
+First, the "call" shows the formula that was used. This isn't a big deal right now, but in more complex models you'll store many models in one object, so this is a useful label. Here, we can just check to make sure we're using the correct model (the one with dx_f in it).
+
+The "residuals" section provides information relevant to our assumptions. One could look at this, but the plot() approach is more efficient because you have to do that anyway. 
+
+The "coefficients" section contains the parameter estimates, which are the results of interest.
+
+The final chunk of output contains information about how accurate the predictions are. Specifically:
+
+  + Residual standard error is a measure of the distance that points typically fall from the line. Worse predictions mean that the observed value is further away, which increases this value. This is an absolute measure, in the units of the outcome.
+  
+  + R-squared (multiple and adjusted): This conveys the same information as the residual SE, but in a different fashion. This is a relative measure, which is a proportion of the variance in the dependent variable that is explained by the predictor(s). The adjusted value is adjusted for the number of predictors in the model because by definition, the more predictors you have in the model, the better R2 value you will have. So, these values can range from 0 - 1, where higher values indicate better prediction in the sample. R2 just tells you about how well you've predicted the values in your sample, and has nothing to do with how well your model might perform in a new sample. For that reason, it's not a super-useful metric, but people love it anyway. See Teams for more information on this.
+  
+  + F-statistic: This is the ratio of the total variance explained by all of the predictors to the error variance (i.e., the unexplained portion of the outcome, AKA the residuals). This is the statistical test for the combined explanatory power of all predictors in the model, which may or may not be of interest to you...depends on your hypotheses.
+
+### Q21. Submit the lm object for hypothesis 1 (lm.h1a) to the function confint(). This function produces 95% CI for the parameters in your lm object. 
+
+
+
+
+
+### Q22. What is the estimated intercept and 95% CI for hypothesis 1? What is the statistical interpretation of this parameter?
+
+
+
+
+
+### Q23. What is the estimated slope and 95% CI for age in hypothesis 1? What is the statistical interpretation of this parameter?
+
+
+
+
+
+### Q24. Multiple slopes are provided for the dx variable. In the space below, record the levels of dx and the slope/CI associated with each. 
+
+  + PMS: 
+  + PTEN: 
+  + TSC: 
+
+
+
+If you have not worked with categorical predictors, you may have been surprised that only 2 slopes were provided, despite there being three levels of dx. This is because of the way lm() automatically treats factors; it uses the first category as a "reference," to which the other levels are compared (see Teams for more information about this). PMS is the reference category by virtue of being level 1. 
+
+Importantly, because PMS is the reference category, the intercept is actually the slope for for PMS. Think through that for a second: because dx = PMS is read as the model as dx = 0, and the intercept is the estimated mean of expressive_ae when dx = 0 and age = 0, the intercept is the  estimated mean of expressive_ae when dx = PMS and age = 0.
+
+The slopes for each of the remaining categories, then, represents their mean difference from PMS. To get the estimated mean value of expressive_ae for PTEN, rather than just the difference from PMS, one would find the sum of the intercept and the PTEN slope.
+
+
+
+### Q25. Recall that we can easily change the order of factor levels, as we learned in the last exercise. Fill in the blanks below to set PTEN as the first category, PMS as the second category, and TSC as the third category of dx.
+
+
+```{r}
+lang$dx2 <- factor(lang$dx_f, levels = c("_____","_____","_____"))
+```
+
+
+
+Let's do some quick math to understand the effect of changing the reference level. Recall the values from our original output hyp1a:
+
+  + intercept from hyp1a, where reference level for dx was PMS: -1.70
+  
+  + PTEN slope from hyp1a: 2.38
+  
+  + TSC slope from hyp1a: 2.69
+
+
+Remember, the interpretation of a slope is the expected change in the outcome with a one-unit (or one category, in the case of a categorical variable) change in the predictor. So, the intercept tells us the expected outcome for the reference level of dx_f (PMS). The slope for PTEN tells us that the expected value for the outcome in the PTEN group is the intercept + PTEN slope, which is -1.70 + 2.38 = 0.68.
+
+### Q26. Based on the explanation above, what is the PREDICTED VALUE OF THE OUTCOME for the TSC group, according to the model hyp1a? 
+
+
+  
+  
+
+### Q27. If we were to rerun the hypothesis 1 model with dx2, where PTEN is the reference group, what do you expect the slope/coefficients for PMS and TSC to be? Hint: the slope for a level of a categorical variable is the expected difference in outcome between it and the reference category.
+
+
+
+
+### Q28. Fill in the blanks to re-run model 1a, but use dx2 instead of dx_f. Save this to a new object lm.h1a_rlvl, and use the summary() function to view the parameters. Was your prediction in question 26 correct?
+
+
+
+
+```{r}
+_____ <- _____(expressive_ae_yr ~ age + _____, data = lang)
+_____(lm.h1a_rlvl)
+```
+
+
+
+You haven't used the term "statistical significance," or referred to p-values yet, have you? They just are not relevant in this stage of interpretation.
+
+
+### Q29. Use what you've learned to produce the parameter estimates (with 95% CI) for hypothesis 2. In addition to recording the numbers, also explain the statistical meaning of the parameters.
+
+
+
+
+
+
+
+
+
+
+
+# Theoretical interpretation of the final models
+
+Let's remind ourselves of the hypotheses that our collaborator provided:
+
+1. Older participants will have higher expressive language developmental level (expressive age equivalents).
+
+2. Communication ability relative to peers (Vineland Communication standard scores) are differentially impaired across diagnoses, such that PMS is lower than TSC and PTEN. 
+
+
+### Q30. Do the statistical results support the hypotheses? (CONSULT THE SOLUTION FILE!)
+
+
+
+
+
+
+
+
+You have reached the end of the GLM exercise -- now we know how to do initial EDA, GLM model-fitting, and to obtain the parameters for statistical interpretation. 
